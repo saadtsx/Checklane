@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checklane • TraceDesk evaluation</title>
+<style>
+*{box-sizing:border-box}body{background:#f8f8f3;color:#183438;margin:32px auto;padding:0 22px;max-width:950px;font:17px/1.55 system-ui}
+header,nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #b5c2bb;padding-bottom:16px}a{color:#176453;text-underline-offset:4px}
+h1,h2{font:normal clamp(34px,5vw,58px)/1.1 Georgia;letter-spacing:-.035em;margin:40px 0 16px}h2{font-size:30px}
+p{max-width:710px}small,select,header{font:14px/1.6 monospace}b{color:#9c3210}
+nav{margin:28px 0}nav a{flex:1;min-width:200px;padding:16px;background:white;border-top:3px solid #176453}
+section{border-bottom:1px solid #bdc8bf;padding:16px 0}select{padding:6px;background:white}summary{cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}footer{margin:48px 0}
+</style>
+<header><strong>Checklane / 01</strong><a href="https://github.com/saadtsx/Checklane">GitHub ↗</a></header>
+<h1>Four fixes. Still blocked.</h1>
+<p>TraceDesk answered a warranty exclusions question with the length of the warranty. A small rule change caught that mistake and one other question type, each in two variants.</p>
+<p>The candidate passed <strong>93 of 120</strong> holdout checks, up from 89. <b>27 still failed.</b> The rule author had seen the templates. Treat this as a regression check on synthetic data.</p>
+<nav><a href="dev/">Development · 109 / 120</a><a href="holdout/">Holdout · 93 / 120</a><a href="fault/">Injected faults · 6 outages</a></nav>
+<h2>Inspect a question</h2>
+<p>These 27 days simulate a support queue. All requests ran against a local TraceDesk adapter. The reports show the actual run times.</p>
+<label>Simulated day <select id="day"><option value="0">All</option></select></label>
+<label>Outcome <select id="filter"><option>fixed</option><option>failed</option><option>all</option></select></label>
+<div id="list" aria-live="polite"></div>
+<footer><a href="holdout/report.json">Download holdout JSON</a> · <a href="https://github.com/saadtsx/Checklane#run-it">Reproduce this run</a></footer>
+<script type="module">
+const day=document.querySelector('#day'), filter=document.querySelector('#filter'), list=document.querySelector('#list');
+for(let i=1;i<=27;i++) day.add(new Option(i,i));
+async function start(){
+ const data=await (await fetch('holdout/report.json')).json();
+ function draw(){
+  list.replaceChildren();
+  for(const [id,row] of Object.entries(data.rows)){
+   const pair=data.comparison.pairs[id];
+   if(+day.value && +day.value!==row.day)continue;
+   if(filter.value==='fixed' && pair.change!=='fixed'||filter.value==='failed'&&row.status!=='fail')continue;
+   const box=document.createElement('section'),info=document.createElement('details'),title=document.createElement('summary'),text=document.createElement('pre');
+   title.textContent=row.question+' · '+(row.status==='fail'?'failed':pair.change);
+   text.textContent=JSON.stringify({id,day:row.day,expected:row.target,before:pair.before,received:row.output,errors:row.errors,source:row.product},null,2);
+   info.append(title,text);box.append(info);list.append(box);
+  }
+  if(!list.children.length) list.textContent='No matching checks on this day.';
+ }
+ day.onchange=()=>{filter.value='all';draw()};filter.onchange=draw;draw();
+}
+start().catch(()=>list.textContent='Could not load the comparison. Open the reports above.');
+</script></html>
