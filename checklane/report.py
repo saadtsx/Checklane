@@ -9,6 +9,21 @@ def write(run, out, comparison=None):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     stats = summarize(run)
+    reasons = []
+    if stats["missing"]:
+        reasons.append("incomplete")
+    if stats["provider_error"]:
+        reasons.append("provider_error")
+    if stats["policy"]:
+        reasons.append("tool_policy")
+    if stats["fail"]:
+        reasons.append("failed_checks")
+    if comparison:
+        if comparison["totals"]["regressed"]:
+            reasons.append("regression")
+        if comparison["totals"]["unscored"]:
+            reasons.append("unscored_pairs")
+    stats.update(blocked=bool(reasons), reasons=reasons)
     doc = dict(**run, summary=stats, comparison=comparison)
     raw = json.dumps(doc, indent=2, ensure_ascii=True)
     (out / "report.json").write_text(raw + "\n", encoding="utf8")
@@ -25,6 +40,10 @@ def write(run, out, comparison=None):
     <p>{escape(run["created"])} · {escape(run["config"]["split"])} · Synthetic support questions</p>
     <p>{stats["pass"]} passed · {stats["fail"]} failed · {stats["provider_error"]} provider errors
     · {stats["missing"]} missing · {stats["policy"]} policy violations</p>"""
+    if reasons:
+        head += (
+            "<p>Blocked by " + ", ".join(r.replace("_", " ") for r in reasons) + "</p>"
+        )
     if comparison:
         head += (
             "<p>Compared with "

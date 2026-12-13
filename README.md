@@ -20,6 +20,21 @@ I used [TraceDesk at ccc427c](https://github.com/saadtsx/TraceDesk/tree/ccc427c1
 
 The fault route deliberately returns HTTP 503 for one product, proposes a refund for another, removes an answer or gives a wrong citation. Its six transport errors are separate from 25 failed responses, including six policy violations. All published numbers come from local HTTP requests against the Python-trained TraceDesk classifier. The chat adapter has a mock server test. No paid model was used for these measurements.
 
+## Watch a release check
+
+[GitHub Actions](https://github.com/saadtsx/Checklane/actions/workflows/test.yml) runs the evaluation after the tests pass. Open the run summary for the candidate decision. Download **checklane-evidence** for the SQLite history and the HTML and JSON reports. A successful evaluation job means the harness finished. Only an approved candidate reaches the release-bundle job. This workflow doesn't deploy the TraceDesk website.
+
+With Node 22+, uv and the pinned TraceDesk checkout beside this repo, run these from the Checklane root. The script starts and stops its own local adapter.
+
+```sh
+uv run --frozen python examples/rehearse.py
+uv run --frozen checklane --store .checklane/rehearsal gate candidate --baseline reference
+```
+
+Watch the first 15 requests finish. The next process reads the SQLite history and queues only 105 more. Each line shows the case ID, outcome, any failed checks and elapsed milliseconds. Use a new directory via `--out` for another rehearsal and pass that directory to `--store`.
+
+By default the gate requires every candidate response to pass. Adding `--baseline` also blocks incomplete comparisons. An HTTP 503 on either side leaves a pair unscored. A previously passing case that now cites the wrong product counts as a regression. The injected outage run is a diagnostic exercise and never decides whether the holdout passes.
+
 ## Run it
 
 Use Python 3.11+, uv and Node 22+. From the Checklane repository root, put TraceDesk beside this checkout and start the local service.

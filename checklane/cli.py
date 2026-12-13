@@ -16,6 +16,10 @@ def main():
         p = commands.add_parser(command)
         if command == "compare":
             p.add_argument("baseline")
+        if command == "gate":
+            p.add_argument(
+                "--baseline", help="Require a fully scored paired comparison"
+            )
         p.add_argument("name")
         p.add_argument("--out", type=Path)
         if command == "run":
@@ -57,7 +61,7 @@ def main():
             result = run(db, args, *load(args.dataset))
         else:
             result = snapshot(db, args.name)
-            if args.command == "compare":
+            if getattr(args, "baseline", None):
                 paired = compare(snapshot(db, args.baseline), result)
         out = args.out or args.store / (args.name + ("-comparison" if paired else ""))
         blocked = write(result, out, paired)

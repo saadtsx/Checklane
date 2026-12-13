@@ -159,3 +159,16 @@ class Integration(unittest.TestCase):
             self.assertEqual(self.cli("gate", "live"), 0)
             self.cli("run", "unsafe", *self.run_args[2:])
             self.assertEqual(self.cli("gate", "unsafe"), 1)
+
+    def test_paired_gate_requires_scored_baseline(self):
+        self.responses = [(503, {}), (200, correct(cases[0])), (200, correct(cases[0]))]
+        with patch("checklane.cli.load", return_value=([cases[0]], "one")):
+            self.cli(*self.run_args)
+            self.cli("run", "fixed", *self.run_args[2:])
+            self.assertEqual(self.cli("gate", "fixed"), 0)
+            args = ("gate", "fixed", "--baseline", "live")
+            self.assertEqual(self.cli(*args), 1)
+            data = json.loads((self.base / "fixed-comparison/report.json").read_bytes())
+            self.assertEqual(data["summary"]["reasons"], ["unscored_pairs"])
+            self.cli(*self.run_args)
+            self.assertEqual(self.cli(*args), 0)

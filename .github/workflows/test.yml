@@ -14,3 +14,62 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python data/v1/build.py
       - run: git diff --exit-code -- data/v1
+  evaluate:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      approved: ${{ steps.gate.outputs.approved }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saadtsx/TraceDesk
+          ref: ccc427c1a8fca0446ef1eab9771d4a7ecdc472c9
+          path: tracedesk
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install .
+      - run: python examples/rehearse.py --desk tracedesk/docs --out reports
+      - name: Evaluate release eligibility
+        id: gate
+        run: |
+          cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+          if checklane --store reports gate candidate --baseline reference; then
+            echo "approved=true" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
+            python -c "import json; assert json.load(open('reports/candidate-comparison/report.json'))['summary']['blocked']"
+            echo "approved=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::TraceDesk candidate blocked. See the paired report."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checklane-evidence
+          path: reports/
+          retention-days: 14
+  release-bundle:
+    needs: evaluate
+    if: needs.evaluate.outputs.approved == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saadtsx/TraceDesk
+          ref: ccc427c1a8fca0446ef1eab9771d4a7ecdc472c9
+          path: tracedesk
+          persist-credentials: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-tracedesk-adapter
+          path: |
+            examples/server.mjs
+            tracedesk/docs/desk.mjs
+            tracedesk/docs/model.json

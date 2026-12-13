@@ -89,19 +89,31 @@ def run(db, args, cases, digest):
         for c in cases
         if saved["rows"].get(c["id"], {}).get("status") in (None, "provider_error")
     ]
+    batch = pending[: args.limit]
+    print(
+        f"{args.name}: {len(cases) - len(pending)} already graded, "
+        f"{len(batch)} queued, {sum(c['id'] in saved['rows'] for c in batch)} retries",
+        flush=True,
+    )
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        tasks = {
-            pool.submit(evaluate, c, args.url, args.model): c["id"]
-            for c in pending[: args.limit]
-        }
-        for future in as_completed(tasks):
+        tasks = {pool.submit(evaluate, c, args.url, args.model): c["id"] for c in batch}
+        for index, future in enumerate(as_completed(tasks), 1):
             row = future.result()
             db.execute(
                 "INSERT INTO attempts(run,case_id,result,created) VALUES(?,?,?,?)",
                 (args.name, tasks[future], json.dumps(row), now()),
             )
             db.commit()
-            print(tasks[future], row["status"], row["ms"], "ms", flush=True)
+            detail = row.get("reason") or ",".join(row["errors"])
+            print(
+                f"[{index}/{len(batch)}]",
+                tasks[future],
+                row["status"],
+                detail,
+                row["ms"],
+                "ms",
+                flush=True,
+            )
     return snapshot(db, args.name)
 
 

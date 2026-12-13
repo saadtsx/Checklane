@@ -8,7 +8,7 @@ const {classify} = await import(pathToFileURL(resolve(root,"desk.mjs")));
 const model = JSON.parse(readFileSync(resolve(root,"model.json")));
 const ambiguous = /\b(exclu\w*|after|cleared|charged|ignore|used|exceptions?|eligible|conditions?|restrictions?)\b/i;
 
-createServer(async (req,res) => {
+const server = createServer(async (req,res) => {
   if (req.method !== "POST" || !["/base","/candidate","/fault"].includes(req.url))
     return res.writeHead(404).end();
   try {
@@ -37,4 +37,7 @@ createServer(async (req,res) => {
   } catch {
     res.writeHead(400).end();
   }
-}).listen(8712,"127.0.0.1",()=>console.log("TraceDesk adapter on 127.0.0.1:8712"));
+});
+server.listen(Number(process.argv[3] ?? 8712),"127.0.0.1",()=>{
+  console.log("http://127.0.0.1:" + server.address().port);
+});
